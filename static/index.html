@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bol-Khata — Voice-First Kirana Ledger & Inventory Agent</title>
+  <meta name="theme-color" content="#3b82f6" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/png" href="/static/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">📒</span>
+      <div>
+        <h1>Bol-Khata</h1>
+        <p class="subtitle">Voice-First Kirana Ledger &amp; Inventory Agent • Built With Gemini Live</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <span id="conn-badge" class="badge badge-warn">Connecting...</span>
+      <button id="btn-install" class="btn btn-secondary hidden">⬇ Install App</button>
+      <button id="btn-mic" class="btn btn-primary" disabled>🎙️ Start Voice</button>
+      <button id="btn-reset" class="btn btn-ghost">↺ Reset Demo DB</button>
+    </div>
+  </header>
+
+  <div id="error-banner" class="error-banner hidden">
+    <span id="error-text">Connection error</span>
+    <button id="btn-reconnect" class="btn btn-sm">Reconnect</button>
+  </div>
+
+  <main class="layout">
+    <!-- Left Column: Voice Interaction, Transcript, Demo Cheat Sheet -->
+    <section class="panel-left">
+      <div class="card kpi-strip">
+        <div class="kpi">
+          <span class="kpi-label">Transactions Automated</span>
+          <span id="kpi-automated" class="kpi-value">0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Needing Human</span>
+          <span id="kpi-human" class="kpi-value kpi-warn">0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Last Latency</span>
+          <span id="kpi-latency" class="kpi-value">—</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Avg Latency</span>
+          <span id="kpi-avg-latency" class="kpi-value">—</span>
+        </div>
+      </div>
+
+      <div class="card voice-card">
+        <div class="card-header">
+          <h2>Live Transcript</h2>
+          <div class="mic-meter-wrap">
+            <span id="speaker-state" class="muted">Idle</span>
+            <div class="mic-meter"><div id="mic-bar" class="mic-bar"></div></div>
+          </div>
+        </div>
+        <div id="transcript-box" class="transcript-box">
+          <div class="empty-state">Click <strong>Start Voice</strong> and speak in Hindi, Hinglish, Tamil, or Tanglish.</div>
+        </div>
+        <form id="text-form" class="text-fallback">
+          <input id="text-input" type="text" placeholder="Optional text fallback (e.g. 'Sharma ji ko 5 kilo cheeni udhaar likh do')..." />
+          <button type="submit" class="btn btn-secondary">Send</button>
+        </form>
+      </div>
+
+      <div class="card demo-card">
+        <div class="card-header">
+          <h2>Run Demo — Cheat Sheet</h2>
+          <span class="muted">Click any prompt to test or speak it aloud</span>
+        </div>
+        <ol class="demo-list">
+          <li>
+            <strong>Disambiguation + Mid-Sentence Correction:</strong>
+            <button class="demo-chip" data-prompt="Sharma ji ko 5 kilo cheeni udhaar likh do... nahi, 7 kilo.">
+              "Sharma ji ko 5 kilo cheeni udhaar likh do... nahi, 7 kilo."
+            </button>
+            <span class="demo-expect">Expect: asks Rajesh vs Vikram Sharma → read-back → say "haan" → commits ₹315 &amp; updates cheeni stock.</span>
+          </li>
+          <li>
+            <strong>Tamil / Tanglish Language Switch:</strong>
+            <button class="demo-chip" data-prompt="Murugan Stores ku 3 packet Maggi udhaar ezhuthunga.">
+              "Murugan Stores ku 3 packet Maggi udhaar ezhuthunga."
+            </button>
+            <span class="demo-expect">Expect: agent replies in Tamil/Tanglish, reads back ₹42, commits on "aama/yes".</span>
+          </li>
+          <li>
+            <strong>Over-Credit-Limit → HITL Queue:</strong>
+            <button class="demo-chip" data-prompt="Vikram Sharma ko 10 litre tel udhaar likh do.">
+              "Vikram Sharma ko 10 litre tel udhaar likh do."
+            </button>
+            <span class="demo-expect">Expect: ₹1,400 + ₹2,400 &gt; ₹3,000 limit → goes to Approval Queue. Click Approve/Reject to hear voice confirmation.</span>
+          </li>
+          <li>
+            <strong>Duplicate Detection (within 5 min):</strong>
+            <button class="demo-chip" data-prompt="Rajesh Sharma ko 7 kilo cheeni udhaar likh do.">
+              "Rajesh Sharma ko 7 kilo cheeni udhaar likh do."
+            </button>
+            <span class="demo-expect">Expect: duplicate warning flagged before committing.</span>
+          </li>
+          <li>
+            <strong>Undo (Reversing Entry):</strong>
+            <button class="demo-chip" data-prompt="Undo that.">
+              "Undo that."
+            </button>
+            <span class="demo-expect">Expect: posts reversing entry (never deletes), restores balance &amp; stock.</span>
+          </li>
+          <li>
+            <strong>Unclear / Noisy Utterance:</strong>
+            <button class="demo-chip" data-prompt="...ummm... wo cheez likh do...">
+              "...ummm... wo cheez likh do..."
+            </button>
+            <span class="demo-expect">Expect: one short clarifying question, never guesses.</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Right Column: Side-Panel Live Dashboard -->
+    <section class="panel-right">
+      <div class="card">
+        <div class="card-header">
+          <h2>Human-in-the-Loop Queue</h2>
+          <span id="pending-badge" class="badge badge-neutral">0 pending</span>
+        </div>
+        <div id="approval-queue" class="approval-queue">
+          <div class="empty-state">No pending approvals.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Action Timeline</h2>
+          <span class="muted">Tool calls &amp; rule checks</span>
+        </div>
+        <div id="action-timeline" class="action-timeline">
+          <div class="empty-state">Waiting for tool calls...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Ledger Balances (Udhaar)</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Balance</th>
+                <th>Limit</th>
+              </tr>
+            </thead>
+            <tbody id="customers-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Inventory Stock &amp; Purchase Orders</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody"></tbody>
+          </table>
+        </div>
+        <div id="po-list" class="po-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
